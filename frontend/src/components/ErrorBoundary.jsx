@@ -1,0 +1,2 @@
+import { Component } from 'react'
+export default class ErrorBoundary extends Component{state={error:null};static getDerivedStateFromError(error){return {error}}componentDidCatch(error,info){console.error('ui_error',{error,info})}render(){return this.state.error?<div className="content"><div className="panel"><h2>GateFlow could not load this view</h2><p>Please refresh the demo and try again.</p></div></div>:this.props.children}}

@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {InMemoryRepository} from './repository.js'
+test('repository updates records and preserves audit history',async()=>{const repo=new InMemoryRepository();await repo.put({id:'p1',status:'Pending'});const updated=await repo.update('p1',{status:'Approved'});assert.equal(updated.status,'Approved');await repo.recordAudit({recordId:'p1',status:'VALID',actionTaken:'ALLOW'});assert.equal(await repo.hasAction('p1','ALLOW'),true)})
+test('missing repository records return null',async()=>{const repo=new InMemoryRepository();assert.equal(await repo.update('missing',{status:'Approved'}),null)})

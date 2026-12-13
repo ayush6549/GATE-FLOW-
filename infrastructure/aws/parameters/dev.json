@@ -1,0 +1,6 @@
+{
+  "Parameters": {
+    "Environment": "dev",
+    "CampusRadiusMeters": "50"
+  }
+}

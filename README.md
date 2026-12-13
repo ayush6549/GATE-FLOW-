@@ -1,104 +1,42 @@
-# GateFlow – Smart Campus Access & Attendance Management
+# GateFlow
 
-**One Platform. Smarter Campus Access. Seamless Events. Transparent Attendance.**
+GateFlow is a Smart Campus Access, Digital Invitation, and Attendance Management Platform. It combines QR gate passes, event RSVP/check-in, academic attendance, security verification, and administration into one responsive workspace.
 
-GateFlow is an integrated smart campus access, digital invitation, and attendance management platform designed to simplify and secure campus operations using QR-based verification, real-time tracking, and location-aware attendance management.
+## Implemented
 
-## Problem Statement
+- React + Vite dashboard with Student, Security, Event Organizer, and Administrator roles.
+- Local demo mode with browser persistence, sample users, gate-pass requests, QR generation, manual token verification, event RSVP, organizer event creation, and attendance records.
+- Modular JavaScript Lambda handlers for authentication integration, gate passes, events, attendance, and verification.
+- AWS SAM template for Cognito, API Gateway, Lambda, DynamoDB, S3, and least-privilege starter policies.
 
-Traditional campus entry systems, event registrations, and attendance processes often rely on manual verification, paper-based passes, and conventional attendance methods. These processes can lead to long queues, inefficient management, unauthorized entry, proxy attendance, and difficulty tracking participation.
+The browser demo is independent of AWS and marked as local demo data. Production QR verification must use server-side token validation.
 
-GateFlow aims to bring these operations together into one centralized digital platform.
+## Local development
 
-## Our Solution
+```powershell
+cd frontend
+npm install
+npm run dev
+```
 
-GateFlow provides a unified platform connecting students, faculty, event organizers, and campus security personnel.
+Run checks with `npm run lint` and `npm run build`. Use the “View as” switcher to explore each role. Data persists in localStorage.
 
-It enables students to generate digital gate passes, allows organizers to manage event invitations and registrations, and introduces time- and location-based academic attendance verification.
+## Repository map
 
-## Key Features
+- `frontend/` — Vite application and local demo experience.
+- `backend/` — Lambda handlers and shared validation/response helpers.
+- `infrastructure/aws/` — SAM/CloudFormation deployment preparation.
+- `docs/` — architecture, data model, API, service map, and deployment notes.
 
-### 1. Smart Digital Gate Pass
-- Students can generate QR-based gate passes.
-- Security personnel can scan and verify passes.
-- Digital records of campus entry and exit.
-- Faster and more organized gate management.
+## AWS deployment later
 
-### 2. Digital Event Invitations
-- Create digital invitations for college fests, workshops, seminars, and club events.
-- Invite participants and manage RSVPs.
-- Generate unique QR-based event entry passes.
-- Track event attendance in real time.
+AWS access is pending internal verification, so this project does not log in, request credentials, deploy resources, or claim deployment success. When approved, validate and deploy the SAM template with `sam validate`, `sam build`, and `sam deploy --guided` after reviewing GSIs, WAF/rate limits, alarms, retention, and Cognito role claims.
 
-### 3. Smart Academic Attendance
-- Time-based attendance verification.
-- Location-aware attendance checks.
-- Randomized verification to discourage proxy attendance.
-- Centralized attendance records.
+## Roadmap
 
-### 4. Centralized Dashboard
-- Separate access for students, administrators, organizers, and security personnel.
-- Centralized management of passes, events, and attendance.
-- Better visibility into campus activities.
+1. Connect Cognito sign-in and API Gateway JWT authorization.
+2. Add DynamoDB repositories and conditional writes for idempotent scans.
+3. Enable html5-qrcode camera scanning in the security flow.
+4. Add audit exports, notifications, geofencing, and operational alarms.
 
-## Proposed Technology Stack
-
-The following technologies are proposed for implementation:
-
-| Component | Proposed Technology |
-|---|---|
-| Frontend | React / Next.js |
-| Backend | AWS Lambda |
-| API Management | Amazon API Gateway |
-| Database | Amazon DynamoDB |
-| Authentication | Amazon Cognito |
-| File Storage | Amazon S3 |
-| QR Verification | QR Code Generation & Scanning |
-| Cloud Infrastructure | AWS |
-
-*The final implementation may evolve during development.*
-
-## Proposed AWS Architecture
-
-GateFlow is designed around a serverless AWS architecture to support scalability, efficient resource utilization, and centralized management.
-
-- **Amazon Cognito:** User authentication and role-based access.
-- **Amazon API Gateway:** Secure API communication.
-- **AWS Lambda:** Backend business logic and QR verification.
-- **Amazon DynamoDB:** Storage of users, passes, events, and attendance records.
-- **Amazon S3:** Storage of event-related files and assets.
-
-## User Roles
-
-| Role | Responsibilities |
-|---|---|
-| Student | Generate gate passes, register for events, view attendance. |
-| Security Personnel | Scan QR codes and verify gate permissions. |
-| Event Organizer | Create events, manage invitations and track participation. |
-| Administrator | Manage users, access permissions, and campus operations. |
-| Faculty | Manage and verify academic attendance. |
-
-## Project Roadmap
-
-- [x] Project idea finalized.
-- [x] Problem statement and solution defined.
-- [x] Public GitHub repository created.
-- [ ] AWS infrastructure setup.
-- [ ] User authentication and role management.
-- [ ] QR-based gate pass generation and verification.
-- [ ] Digital event invitation and RSVP management.
-- [ ] Location-aware academic attendance.
-- [ ] Centralized dashboard.
-- [ ] Testing and working demonstration.
-
-## Project Vision
-
-Our vision is to make campus operations smarter, faster, more transparent, and more secure by bringing essential campus services into one integrated digital ecosystem.
-
----
-
-**Project Name:** GateFlow  
-**Category:** Smart Campus / EdTech  
-**Repository:** https://github.com/ayush6549/GATE-FLOW-
-
-*Built as part of an AWS-focused hackathon project.*
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md), and [infrastructure/aws/README.md](infrastructure/aws/README.md).

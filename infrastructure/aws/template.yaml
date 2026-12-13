@@ -1,0 +1,176 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: GateFlow serverless campus platform. Prepared only; never deployed by this repository.
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  CampusRadiusMeters:
+    Type: Number
+    Default: 50
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    Timeout: 15
+    MemorySize: 256
+    Tracing: Active
+    Environment:
+      Variables:
+        ENVIRONMENT: !Ref Environment
+        CAMPUS_RADIUS_METERS: !Ref CampusRadiusMeters
+        USERS_TABLE: !Ref UsersTable
+        PASSES_TABLE: !Ref GatePassesTable
+        EVENTS_TABLE: !Ref EventsTable
+        REGISTRATIONS_TABLE: !Ref RegistrationsTable
+        ATTENDANCE_TABLE: !Ref AttendanceTable
+        SESSIONS_TABLE: !Ref AttendanceSessionsTable
+        VERIFICATION_LOGS_TABLE: !Ref VerificationLogsTable
+        NOTIFICATIONS_TABLE: !Ref NotificationsTable
+
+Resources:
+  Api:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: !Ref Environment
+      TracingEnabled: true
+      AccessLogSetting:
+        DestinationArn: !GetAtt ApiAccessLogGroup.Arn
+        Format: '{"requestId":"$context.requestId","status":"$context.status","latency":"$context.responseLatency"}'
+      Cors: "'https://REPLACE_WITH_APPROVED_FRONTEND_DOMAIN'"
+      Auth:
+        DefaultAuthorizer: CognitoAuthorizer
+        Authorizers:
+          CognitoAuthorizer:
+            UserPoolArn: !GetAtt UserPool.Arn
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub gateflow-${Environment}-users
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      UserPoolTags: {Application: GateFlow, Environment: !Ref Environment}
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: gateflow-web
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+
+  GatePassFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../../backend/
+      Handler: functions/gatepasses/handler.create
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref GatePassesTable}
+      Events:
+        Create: {Type: Api, Properties: {RestApiId: !Ref Api, Path: /gatepasses, Method: post}}
+  GatePassApprovalFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../../backend/
+      Handler: functions/gatepasses/handler.approve
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref GatePassesTable}
+      Events:
+        Approve: {Type: Api, Properties: {RestApiId: !Ref Api, Path: /gatepasses/{id}/approve, Method: patch}}
+  VerificationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../../backend/
+      Handler: functions/verification/handler.verify
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref GatePassesTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref VerificationLogsTable}
+      Events:
+        Verify: {Type: Api, Properties: {RestApiId: !Ref Api, Path: /verification/{token}, Method: get}}
+  ExitFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../../backend/
+      Handler: functions/verification/handler.exit
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref VerificationLogsTable}
+      Events:
+        Exit: {Type: Api, Properties: {RestApiId: !Ref Api, Path: /verification/{tokenId}/exit, Method: post}}
+  EventFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../../backend/
+      Handler: functions/events/handler.create
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref EventsTable}
+      Events:
+        Create: {Type: Api, Properties: {RestApiId: !Ref Api, Path: /events, Method: post}}
+  RegistrationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../../backend/
+      Handler: functions/events/handler.register
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref RegistrationsTable}
+      Events:
+        Register: {Type: Api, Properties: {RestApiId: !Ref Api, Path: /events/{id}/registrations, Method: post}}
+  EventCheckInFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../../backend/
+      Handler: functions/events/handler.checkIn
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref RegistrationsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref VerificationLogsTable}
+      Events:
+        CheckIn: {Type: Api, Properties: {RestApiId: !Ref Api, Path: /events/{id}/check-in, Method: post}}
+  AttendanceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../../backend/
+      Handler: functions/attendance/handler.record
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AttendanceTable}
+        - DynamoDBReadPolicy: {TableName: !Ref AttendanceSessionsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref VerificationLogsTable}
+      Events:
+        Record: {Type: Api, Properties: {RestApiId: !Ref Api, Path: /attendance, Method: post}}
+
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties: {BillingMode: PAY_PER_REQUEST, PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}, AttributeDefinitions: [{AttributeName: userId, AttributeType: S}], KeySchema: [{AttributeName: userId, KeyType: HASH}]}
+  GatePassesTable:
+    Type: AWS::DynamoDB::Table
+    Properties: {BillingMode: PAY_PER_REQUEST, PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}, AttributeDefinitions: [{AttributeName: passId, AttributeType: S}, {AttributeName: ownerId, AttributeType: S}], KeySchema: [{AttributeName: ownerId, KeyType: HASH}, {AttributeName: passId, KeyType: RANGE}], GlobalSecondaryIndexes: [{IndexName: passIdIndex, KeySchema: [{AttributeName: passId, KeyType: HASH}], Projection: {ProjectionType: ALL}}]}
+  EventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties: {BillingMode: PAY_PER_REQUEST, PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}, AttributeDefinitions: [{AttributeName: eventId, AttributeType: S}, {AttributeName: organizerId, AttributeType: S}], KeySchema: [{AttributeName: organizerId, KeyType: HASH}, {AttributeName: eventId, KeyType: RANGE}], GlobalSecondaryIndexes: [{IndexName: eventIdIndex, KeySchema: [{AttributeName: eventId, KeyType: HASH}], Projection: {ProjectionType: ALL}}]}
+  RegistrationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties: {BillingMode: PAY_PER_REQUEST, AttributeDefinitions: [{AttributeName: eventId, AttributeType: S}, {AttributeName: studentId, AttributeType: S}], KeySchema: [{AttributeName: eventId, KeyType: HASH}, {AttributeName: studentId, KeyType: RANGE}], GlobalSecondaryIndexes: [{IndexName: studentIdIndex, KeySchema: [{AttributeName: studentId, KeyType: HASH}], Projection: {ProjectionType: ALL}}]}
+  AttendanceTable:
+    Type: AWS::DynamoDB::Table
+    Properties: {BillingMode: PAY_PER_REQUEST, PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}, AttributeDefinitions: [{AttributeName: sessionId, AttributeType: S}, {AttributeName: studentId, AttributeType: S}], KeySchema: [{AttributeName: sessionId, KeyType: HASH}, {AttributeName: studentId, KeyType: RANGE}], GlobalSecondaryIndexes: [{IndexName: studentIdIndex, KeySchema: [{AttributeName: studentId, KeyType: HASH}], Projection: {ProjectionType: ALL}}]}
+  AttendanceSessionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties: {BillingMode: PAY_PER_REQUEST, AttributeDefinitions: [{AttributeName: sessionId, AttributeType: S}], KeySchema: [{AttributeName: sessionId, KeyType: HASH}], TimeToLiveSpecification: {AttributeName: expiresAt, Enabled: true}}
+  VerificationLogsTable:
+    Type: AWS::DynamoDB::Table
+    Properties: {BillingMode: PAY_PER_REQUEST, AttributeDefinitions: [{AttributeName: verificationId, AttributeType: S}, {AttributeName: recordId, AttributeType: S}], KeySchema: [{AttributeName: verificationId, KeyType: HASH}], GlobalSecondaryIndexes: [{IndexName: recordIdIndex, KeySchema: [{AttributeName: recordId, KeyType: HASH}], Projection: {ProjectionType: ALL}}], TimeToLiveSpecification: {AttributeName: expiresAt, Enabled: true}}
+  NotificationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties: {BillingMode: PAY_PER_REQUEST, AttributeDefinitions: [{AttributeName: userId, AttributeType: S}, {AttributeName: notificationId, AttributeType: S}], KeySchema: [{AttributeName: userId, KeyType: HASH}, {AttributeName: notificationId, KeyType: RANGE}], TimeToLiveSpecification: {AttributeName: expiresAt, Enabled: true}}
+  UploadsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      LifecycleConfiguration: {Rules: [{Id: ExpireTemporaryUploads, Status: Enabled, ExpirationInDays: 30}]}
+  ApiAccessLogGroup: {Type: AWS::Logs::LogGroup, Properties: {RetentionInDays: 30}}
+
+Outputs:
+  ApiUrl: {Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/${Environment}}
+  UserPoolId: {Value: !Ref UserPool}
+  UserPoolClientId: {Value: !Ref UserPoolClient}

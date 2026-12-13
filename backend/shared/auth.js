@@ -1,0 +1,1 @@
+export function requireRole(event,roles=[]){const claims=event?.requestContext?.authorizer?.jwt?.claims||{};const role=claims['custom:role']||claims.role;if(!role||!roles.includes(role))throw Object.assign(new Error('Forbidden'),{statusCode:403});return {sub:claims.sub,role}}
