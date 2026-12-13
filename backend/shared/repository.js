@@ -5,4 +5,5 @@ export class InMemoryRepository {
   async update(id,changes){const current=await this.get(id);if(!current) return null;const next={...current,...changes,updatedAt:new Date().toISOString()};return this.put(next)}
   async recordAudit(entry){this.audit.push({...entry,timestamp:new Date().toISOString()});return this.audit.at(-1)}
   async hasAction(id,action){return this.audit.some(entry=>entry.recordId===id&&entry.actionTaken===action&&entry.status==='VALID')}
+  async findBy(field,value){return [...this.records.values()].find(record=>record[field]===value)||null}
 }
